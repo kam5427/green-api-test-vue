@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>GREEN-API Test</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- Простой стиль, можешь заменить/улучшить под макет -->
+  <style>
+    body { font-family: sans-serif; max-width: 900px; margin: 20px auto; }
+    h1 { text-align: center; }
+    .row { display: flex; gap: 16px; margin-bottom: 12px; }
+    .col { flex: 1; display: flex; flex-direction: column; }
+    label { font-size: 14px; margin-bottom: 4px; }
+    input, textarea, button { padding: 8px; font-size: 14px; }
+    textarea { min-height: 160px; resize: vertical; }
+    button { cursor: pointer; }
+    .buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .readonly { background: #f5f5f5; }
+    .small { font-size: 12px; color: #666; }
+  </style>
+</head>
+<body>
+  <h1>GREEN-API тестовая страница</h1>
+
+  <div id="app">
+    <!-- Параметры соединения -->
+    <div class="row">
+      <div class="col">
+        <label for="idInstance">idInstance</label>
+        <input v-model="idInstance" id="idInstance" type="text" placeholder="Например: 1101777777" />
+      </div>
+      <div class="col">
+        <label for="apiTokenInstance">ApiTokenInstance</label>
+        <input v-model="apiTokenInstance" id="apiTokenInstance" type="text" placeholder="Ваш ApiTokenInstance" />
+      </div>
+    </div>
+
+    <!-- Телефон и текст для sendMessage -->
+    <div class="row">
+      <div class="col">
+        <label for="chatId">Номер получателя (chatId)</label>
+        <input v-model="chatId" id="chatId" type="text" placeholder="Например: 79991234567" />
+        <span class="small">Формат: телефон без +, как в документации GREEN-API.</span>
+      </div>
+      <div class="col">
+        <label for="message">Текст сообщения</label>
+        <input v-model="message" id="message" type="text" placeholder="Hello world!" />
+      </div>
+    </div>
+
+    <!-- URL файла для sendFileByUrl -->
+    <div class="row">
+      <div class="col">
+        <label for="fileUrl">URL файла</label>
+        <input v-model="fileUrl" id="fileUrl" type="text" placeholder="https://site.com/image.png" />
+      </div>
+      <div class="col">
+        <label for="fileChatId">Номер для файла (chatId)</label>
+        <input v-model="fileChatId" id="fileChatId" type="text" placeholder="79991234567" />
+      </div>
+    </div>
+
+    <!-- Кнопки методов GREEN-API -->
+    <div class="buttons">
+      <button @click="callGetSettings">getSettings</button>
+      <button @click="callGetStateInstance">getStateInstance</button>
+      <button @click="callSendMessage">sendMessage</button>
+      <button @click="callSendFileByUrl">sendFileByUrl</button>
+    </div>
+
+    <!-- Ответ -->
+    <div style="margin-top: 16px;">
+      <label for="response">Ответ:</label>
+      <textarea id="response" class="readonly" readonly v-model="response"></textarea>
+    </div>
+
+    <div class="small" style="margin-top: 8px;" v-if="error">
+      Ошибка: {{ error }}
+    </div>
+  </div>
+
+  <!-- Vue 3 CDN -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script>
+    const { createApp, ref } = Vue;
+
+    createApp({
+      setup() {
+        const idInstance = ref('');
+        const apiTokenInstance = ref('');
+        const chatId = ref('');
+        const message = ref('Hello world!');
+        const fileUrl = ref('');
+        const fileChatId = ref('');
+        const response = ref('');
+        const error = ref('');
+
+        const baseUrl = () => {
+          if (!idInstance.value || !apiTokenInstance.value) {
+            throw new Error('Укажите idInstance и ApiTokenInstance');
+          }
+          return `https://api.green-api.com/waInstance${idInstance.value}`;
+        };
+
+        const handleResponse = async (res) => {
+          error.value = '';
+          try {
+            const data = await res.json();
+            response.value = JSON.stringify(data, null, 2);
+          } catch (e) {
+            response.value = 'Не удалось разобрать JSON-ответ';
+            error.value = e.message;
+          }
+        };
+
+        const handleError = (e) => {
+          error.value = e.message || String(e);
+        };
+
+        const callGetSettings = async () => {
+          try {
+            const url = `${baseUrl()}/getSettings/${apiTokenInstance.value}`;
+            const res = await fetch(url);
+            await handleResponse(res);
+          } catch (e) {
+            handleError(e);
+          }
+        };
+
+        const callGetStateInstance = async () => {
+          try {
+            const url = `${baseUrl()}/getStateInstance/${apiTokenInstance.value}`;
+            const res = await fetch(url);
+            await handleResponse(res);
+          } catch (e) {
+            handleError(e);
+          }
+        };
+
+        const callSendMessage = async () => {
+          try {
+            if (!chatId.value || !message.value) {
+              throw new Error('Укажите chatId и текст сообщения');
+            }
+            const url = `${baseUrl()}/sendMessage/${apiTokenInstance.value}`;
+            const body = {
+              chatId: `${chatId.value}@c.us`,
+              message: message.value,
+            };
+            const res = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+            });
+            await handleResponse(res);
+          } catch (e) {
+            handleError(e);
+          }
+        };
+
+        const callSendFileByUrl = async () => {
+          try {
+            if (!fileChatId.value || !fileUrl.value) {
+              throw new Error('Укажите chatId и URL файла');
+            }
+            const url = `${baseUrl()}/sendFileByUrl/${apiTokenInstance.value}`;
+            const body = {
+              chatId: `${fileChatId.value}@c.us`,
+              urlFile: fileUrl.value,
+              fileName: 'file',
+              caption: 'File from GREEN-API test page',
+            };
+            const res = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+            });
+            await handleResponse(res);
+          } catch (e) {
+            handleError(e);
+          }
+        };
+
+        return {
+          idInstance,
+          apiTokenInstance,
+          chatId,
+          message,
+          fileUrl,
+          fileChatId,
+          response,
+          error,
+          callGetSettings,
+          callGetStateInstance,
+          callSendMessage,
+          callSendFileByUrl,
+        };
+      },
+    }).mount('#app');
+  </script>
+</body>
+</html>
